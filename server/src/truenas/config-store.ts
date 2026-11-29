@@ -32,16 +32,22 @@ export async function loadTrueNasConfig(
 ): Promise<TrueNasConfig | null> {
   const file = Bun.file(encPath(dataDir));
   if (!(await file.exists())) return null;
-  const blob = await file.text();
-  const cfg = decryptJson<{ host: string; apiKey: string; username?: string }>(
-    secret,
-    blob,
-  );
-  return {
-    host: cfg.host,
-    apiKey: cfg.apiKey,
-    ...(cfg.username ? { username: cfg.username } : {}),
-  };
+  try {
+    const blob = await file.text();
+    const cfg = decryptJson<{ host: string; apiKey: string; username?: string }>(
+      secret,
+      blob,
+    );
+    return {
+      host: cfg.host,
+      apiKey: cfg.apiKey,
+      ...(cfg.username ? { username: cfg.username } : {}),
+    };
+  } catch {
+    // Wrong SESSION_SECRET or corrupt blob — treat as missing so the app
+    // can recover via re-onboarding instead of hard-failing status checks.
+    return null;
+  }
 }
 
 export async function deleteTrueNasConfig(dataDir: string): Promise<void> {

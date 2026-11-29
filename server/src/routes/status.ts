@@ -1,10 +1,7 @@
 import type { AppContext } from "../app-context";
 import { parseSession } from "../auth/session";
 import { json } from "../http";
-import {
-  hasTrueNasConfig,
-  loadTrueNasConfig,
-} from "../truenas/config-store";
+import { loadTrueNasConfig } from "../truenas/config-store";
 import { isSetupComplete } from "../auth/app-password";
 
 export async function statusRoute(
@@ -19,7 +16,12 @@ export async function statusRoute(
       ctx.sessionEpoch,
     ),
   );
-  const onboarded = await hasTrueNasConfig(ctx.env.dataDir);
+  // Prefer a successful decrypt over file presence: a rotated SESSION_SECRET
+  // leaves an undecryptable blob that must surface as "not onboarded".
+  const cfg = await loadTrueNasConfig(
+    ctx.env.dataDir,
+    ctx.env.sessionSecret,
+  );
   const result: {
     setupRequired: boolean;
     unlocked: boolean;
@@ -28,15 +30,11 @@ export async function statusRoute(
   } = {
     setupRequired: !setupComplete,
     unlocked,
-    onboarded,
+    onboarded: cfg !== null,
   };
 
-  if (setupComplete && unlocked && onboarded) {
-    const cfg = await loadTrueNasConfig(
-      ctx.env.dataDir,
-      ctx.env.sessionSecret,
-    );
-    if (cfg) result.host = cfg.host;
+  if (setupComplete && unlocked && cfg) {
+    result.host = cfg.host;
   }
 
   return json(result);

@@ -47,4 +47,12 @@ describe("truenas crypto + store", () => {
   test("delete ignores missing file only", async () => {
     await expect(deleteTrueNasConfig(dataDir)).resolves.toBeUndefined();
   });
+
+  test("load returns null when the secret cannot decrypt the blob", async () => {
+    await saveTrueNasConfig(dataDir, secret, {
+      host: "https://nas.local",
+      apiKey: "secret-key",
+    });
+    expect(await loadTrueNasConfig(dataDir, "wrong-session-secret!!")).toBeNull();
+  });
 });

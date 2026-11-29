@@ -5,6 +5,7 @@ import path from "node:path";
 import { createAppContext } from "../src/app-context";
 import type { Env } from "../src/env";
 import { handleRequest } from "../src/router";
+import { saveTrueNasConfig } from "../src/truenas/config-store";
 import type { TrueNasClient } from "../src/truenas/ws-client";
 
 async function makeCtx() {
@@ -135,6 +136,29 @@ describe("auth routes", () => {
       setupRequired: false,
       unlocked: false,
       onboarded: true,
+    });
+  });
+
+  test("status stays available when TrueNAS config cannot be decrypted", async () => {
+    await post(ctx, "/api/setup", { password: "password1" });
+    await saveTrueNasConfig(dataDir, "different-session-secret!!", {
+      host: "https://nas.example.test",
+      apiKey: "top-secret",
+    });
+
+    const unlock = await post(ctx, "/api/unlock", { password: "password1" });
+    expect(unlock.status).toBe(200);
+    const cookie = unlock.headers.get("set-cookie")!.split(";")[0];
+
+    const res = await handleRequest(
+      ctx,
+      new Request("http://local/api/status", { headers: { cookie } }),
+    );
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      setupRequired: false,
+      unlocked: true,
+      onboarded: false,
     });
   });
 
