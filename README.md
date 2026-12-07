@@ -4,6 +4,12 @@ A small web UI for listing, creating, and controlling virtual machines on a True
 
 TypeScript · [Bun](https://bun.sh) · Docker · React
 
+## Screenshots
+
+| VM List Home page | VM Creation Wizard (Basic settings) | VM Creation Wizard (CPU & Memory configuration) |
+| :---: | :---: | :---: |
+| [![VM List Home page](docs/screenshots/vm-list-home.png)](docs/screenshots/vm-list-home.png) | [![VM Creation Wizard (Basic settings)](docs/screenshots/create-wizard-basics.png)](docs/screenshots/create-wizard-basics.png) | [![VM Creation Wizard (CPU & Memory configuration)](docs/screenshots/create-wizard-cpu-memory.png)](docs/screenshots/create-wizard-cpu-memory.png) |
+
 ## Features
 
 - Dashboard with running / stopped totals, VM descriptions, and guest OS icons inferred from names and descriptions
