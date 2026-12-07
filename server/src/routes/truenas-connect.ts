@@ -4,6 +4,11 @@ import {
 } from "../app-context";
 import { errorJson, json, readJson } from "../http";
 import {
+  connectFailureResponse,
+  invalidIsoPathResponse,
+  isTrueNasConnectionFailure,
+} from "../truenas/connect-errors";
+import {
   deleteTrueNasConfig,
   saveTrueNasConfig,
   type TrueNasConfig,
@@ -26,28 +31,6 @@ function normalizeHost(host: string): string {
   return url.origin;
 }
 
-function connectFailureResponse(err: unknown): Response {
-  const message =
-    err instanceof Error && err.message.trim()
-      ? err.message
-      : "Could not connect to TrueNAS";
-
-  if (/timed out/i.test(message)) {
-    return errorJson(504, "TIMEOUT", message);
-  }
-  if (/plain HTTP|disables API keys/i.test(message)) {
-    return errorJson(400, "HTTPS_REQUIRED", message);
-  }
-  if (
-    /auth failed|AUTH_ERR|EXPIRED|EINVAL|api key|rejected the API key/i.test(
-      message,
-    )
-  ) {
-    return errorJson(401, "TRUENAS_AUTH_FAILED", message);
-  }
-  return errorJson(502, "TRUENAS_CONNECTION_FAILED", message);
-}
-
 export async function connectTrueNasRoute(
   ctx: AppContext,
   req: Request,
@@ -60,6 +43,7 @@ export async function connectTrueNasRoute(
   const body = await readJson<{
     host?: unknown;
     apiKey?: unknown;
+    isoMediaPath?: unknown;
   }>(req);
   if (
     typeof body.host !== "string" ||
@@ -83,12 +67,44 @@ export async function connectTrueNasRoute(
     return errorJson(400, "INVALID_HOST", "Enter a valid TrueNAS host URL");
   }
 
+  let isoMediaPath: string | undefined;
+  if (
+    typeof body.isoMediaPath === "string" &&
+    body.isoMediaPath.trim() !== ""
+  ) {
+    isoMediaPath = body.isoMediaPath.trim();
+  } else if (
+    body.isoMediaPath !== undefined &&
+    body.isoMediaPath !== null &&
+    body.isoMediaPath !== ""
+  ) {
+    return errorJson(
+      400,
+      "INVALID_REQUEST",
+      "isoMediaPath must be a string when provided",
+    );
+  }
+
   let client;
   try {
     client = await connectTrueNas(ctx, cfg);
   } catch (err) {
     return connectFailureResponse(err);
   }
+
+  if (isoMediaPath) {
+    try {
+      await client.call("filesystem.listdir", [isoMediaPath]);
+    } catch (err) {
+      client.close();
+      if (isTrueNasConnectionFailure(err)) {
+        return connectFailureResponse(err);
+      }
+      return invalidIsoPathResponse();
+    }
+    cfg = { ...cfg, isoMediaPath };
+  }
+
   client.close();
 
   await saveTrueNasConfig(

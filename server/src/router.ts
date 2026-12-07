@@ -6,8 +6,14 @@ import { passwordRoute } from "./routes/password";
 import { setupRoute } from "./routes/setup";
 import { statusRoute } from "./routes/status";
 import { connectTrueNasRoute } from "./routes/truenas-connect";
+import { trueNasSettingsRoute } from "./routes/truenas-settings";
 import { unlockRoute } from "./routes/unlock";
-import { listVmsRoute, vmPowerRoute } from "./routes/vms";
+import {
+  createVmRoute,
+  listVmsRoute,
+  vmOptionsRoute,
+  vmPowerRoute,
+} from "./routes/vms";
 
 const DEV_ORIGIN = "http://localhost:5173";
 const PUBLIC_ROUTES = new Set([
@@ -68,7 +74,7 @@ async function routeRequest(ctx: AppContext, req: Request): Promise<Response> {
     return new Response(null, {
       status: 204,
       headers: {
-        "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
+        "access-control-allow-methods": "GET, POST, PATCH, DELETE, OPTIONS",
         "access-control-allow-headers": "Content-Type",
       },
     });
@@ -96,6 +102,11 @@ async function routeRequest(ctx: AppContext, req: Request): Promise<Response> {
   ) {
     return connectTrueNasRoute(ctx, req);
   }
+  if (key === "PATCH /api/truenas/settings") {
+    return trueNasSettingsRoute(ctx, req);
+  }
+  if (key === "GET /api/vms/options") return vmOptionsRoute(ctx);
+  if (key === "POST /api/vms") return createVmRoute(ctx, req);
   if (key === "GET /api/vms") return listVmsRoute(ctx);
 
   const powerMatch = url.pathname.match(

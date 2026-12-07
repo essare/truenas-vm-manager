@@ -7,6 +7,7 @@ export type TrueNasConfig = {
   apiKey: string;
   /** Optional; retained for older encrypted configs. Auth uses API key only. */
   username?: string;
+  isoMediaPath?: string;
 };
 
 function encPath(dataDir: string) {
@@ -34,14 +35,21 @@ export async function loadTrueNasConfig(
   if (!(await file.exists())) return null;
   try {
     const blob = await file.text();
-    const cfg = decryptJson<{ host: string; apiKey: string; username?: string }>(
-      secret,
-      blob,
-    );
+    const cfg = decryptJson<{
+      host: string;
+      apiKey: string;
+      username?: string;
+      isoMediaPath?: string;
+    }>(secret, blob);
+    const isoMediaPath =
+      typeof cfg.isoMediaPath === "string" && cfg.isoMediaPath.trim() !== ""
+        ? cfg.isoMediaPath
+        : undefined;
     return {
       host: cfg.host,
       apiKey: cfg.apiKey,
       ...(cfg.username ? { username: cfg.username } : {}),
+      ...(isoMediaPath !== undefined ? { isoMediaPath } : {}),
     };
   } catch {
     // Wrong SESSION_SECRET or corrupt blob — treat as missing so the app

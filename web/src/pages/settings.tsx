@@ -24,13 +24,21 @@ export function SettingsPage() {
   const [apiKey, setApiKey] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [isoMediaPath, setIsoMediaPath] = useState("");
   const connectedHost = statusQuery.data?.host;
+  const savedIsoMediaPath = statusQuery.data?.isoMediaPath;
 
   useEffect(() => {
     if (connectedHost) {
       setHost((currentHost) => currentHost || connectedHost);
     }
   }, [connectedHost]);
+
+  useEffect(() => {
+    if (savedIsoMediaPath !== undefined) {
+      setIsoMediaPath(savedIsoMediaPath ?? "");
+    }
+  }, [savedIsoMediaPath]);
 
   async function refreshStatus() {
     await queryClient.invalidateQueries({ queryKey: ["status"] });
@@ -60,6 +68,14 @@ export function SettingsPage() {
     },
   });
 
+  const updateIsoMediaPath = useMutation({
+    mutationFn: (path: string | null) =>
+      api.updateTrueNasSettings({ isoMediaPath: path }),
+    onSuccess: async () => {
+      await refreshStatus();
+    },
+  });
+
   const logout = useMutation({
     mutationFn: api.logout,
     onSuccess: async () => {
@@ -76,6 +92,12 @@ export function SettingsPage() {
   function handlePasswordChange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     changePassword.mutate();
+  }
+
+  function handleIsoMediaPathSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const trimmed = isoMediaPath.trim();
+    updateIsoMediaPath.mutate(trimmed || null);
   }
 
   return (
@@ -157,6 +179,60 @@ export function SettingsPage() {
                 {disconnect.error.message}
               </p>
             ) : null}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Installation media</CardTitle>
+            <CardDescription>
+              {statusQuery.data?.isoMediaPathConfigured && savedIsoMediaPath
+                ? `Configured: ${savedIsoMediaPath}`
+                : "No ISO directory configured. VM create will not list installers."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form className="space-y-4" onSubmit={handleIsoMediaPathSave}>
+              <div className="space-y-2">
+                <Label htmlFor="iso-media-path">ISO media directory</Label>
+                <Input
+                  id="iso-media-path"
+                  onChange={(event) => setIsoMediaPath(event.target.value)}
+                  placeholder="/mnt/tank/isos"
+                  type="text"
+                  value={isoMediaPath}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Path on the TrueNAS host containing .iso installers for the
+                  create wizard.
+                </p>
+              </div>
+              {updateIsoMediaPath.error ? (
+                <p className="text-sm text-destructive" role="alert">
+                  {updateIsoMediaPath.error.message}
+                </p>
+              ) : null}
+              {updateIsoMediaPath.isSuccess ? (
+                <p className="text-sm text-green-700" role="status">
+                  Installation media path saved.
+                </p>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <Button disabled={updateIsoMediaPath.isPending} type="submit">
+                  {updateIsoMediaPath.isPending ? "Saving…" : "Save path"}
+                </Button>
+                {statusQuery.data?.isoMediaPathConfigured ? (
+                  <Button
+                    disabled={updateIsoMediaPath.isPending}
+                    onClick={() => updateIsoMediaPath.mutate(null)}
+                    type="button"
+                    variant="outline"
+                  >
+                    Clear path
+                  </Button>
+                ) : null}
+              </div>
+            </form>
           </CardContent>
         </Card>
 

@@ -19,9 +19,11 @@ export function OnboardingPage() {
   const queryClient = useQueryClient();
   const [host, setHost] = useState("");
   const [apiKey, setApiKey] = useState("");
+  const [isoMediaPath, setIsoMediaPath] = useState("");
 
   const connect = useMutation({
-    mutationFn: () => api.connectTrueNas(host, apiKey),
+    mutationFn: () =>
+      api.connectTrueNas(host, apiKey, isoMediaPath.trim() || undefined),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["status"] });
       navigate("/", { replace: true });
@@ -67,6 +69,20 @@ export function OnboardingPage() {
                 type="password"
                 value={apiKey}
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="iso-path">ISO media directory (optional)</Label>
+              <Input
+                id="iso-path"
+                onChange={(event) => setIsoMediaPath(event.target.value)}
+                placeholder="/mnt/tank/isos"
+                type="text"
+                value={isoMediaPath}
+              />
+              <p className="text-xs text-muted-foreground">
+                Path on the TrueNAS host containing .iso installers for the
+                create wizard.
+              </p>
             </div>
             {connect.error ? (
               <p className="text-sm text-destructive" role="alert">

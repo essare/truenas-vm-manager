@@ -82,4 +82,44 @@ describe("VmCardView", () => {
       screen.getByRole("button", { name: /starting/i }),
     ).toBeInTheDocument();
   });
+
+  test("shows the description when present", () => {
+    render(
+      <VmCardView
+        vm={{ ...base, state: "STOPPED", description: "Plex media box" }}
+        busy={false}
+        onStart={vi.fn()}
+        onRestart={vi.fn()}
+        onPoweroff={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Plex media box")).toBeInTheDocument();
+  });
+
+  test("omits the description when empty", () => {
+    render(
+      <VmCardView
+        vm={{ ...base, state: "STOPPED", description: "" }}
+        busy={false}
+        onStart={vi.fn()}
+        onRestart={vi.fn()}
+        onPoweroff={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText("Plex media box")).toBeNull();
+  });
+
+  test("renders metric labels", () => {
+    render(
+      <VmCardView
+        vm={{ ...base, state: "STOPPED" }}
+        busy={false}
+        onStart={vi.fn()}
+        onRestart={vi.fn()}
+        onPoweroff={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/vcpus?/i)).toBeInTheDocument();
+    expect(screen.getByText(/memory|ram/i)).toBeInTheDocument();
+  });
 });

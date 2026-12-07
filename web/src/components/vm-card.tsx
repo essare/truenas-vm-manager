@@ -1,7 +1,6 @@
 import { Loader2 } from "lucide-react";
 
 import { GuestOsIcon } from "@/components/guest-os-icon";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -11,6 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { VmCard } from "@/lib/types";
+import { humanizeMemory, stateDotClass, stateLabels } from "@/lib/vm-display";
 import { cn } from "@/lib/utils";
 
 type VmCardViewProps = {
@@ -20,30 +20,6 @@ type VmCardViewProps = {
   onStart: () => void;
   vm: VmCard;
 };
-
-const stateLabels: Record<string, string> = {
-  RUNNING: "Running",
-  STOPPED: "Powered off",
-  SUSPENDED: "Suspended",
-};
-
-function humanizeMemory(memoryBytes: number) {
-  const gib = 1024 ** 3;
-  const value = memoryBytes >= gib ? memoryBytes / gib : memoryBytes / 1024 ** 2;
-  const unit = memoryBytes >= gib ? "GiB" : "MiB";
-
-  return `${Number(value.toFixed(1))} ${unit}`;
-}
-
-function stateBadgeClass(state: string) {
-  if (state === "RUNNING") {
-    return "border-transparent bg-emerald-600 text-white hover:bg-emerald-600";
-  }
-  if (state === "STOPPED") {
-    return "border-transparent bg-red-600 text-white hover:bg-red-600";
-  }
-  return undefined;
-}
 
 export function VmCardView({
   busy,
@@ -56,38 +32,47 @@ export function VmCardView({
   const starting = busy && vm.state === "STOPPED";
 
   return (
-    <Card>
-      <CardHeader>
+    <Card className="gap-4 py-4">
+      <CardHeader className="px-4 pb-0">
         <div className="flex items-start gap-3">
           <GuestOsIcon guestOs={vm.guestOs} />
-          <div className="min-w-0 space-y-2">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <CardTitle className="truncate">{vm.name}</CardTitle>
-            <Badge
-              className={cn(stateBadgeClass(vm.state))}
-              variant={vm.state === "RUNNING" ? "default" : "secondary"}
-            >
-              {stateLabel}
-            </Badge>
+            {vm.description?.trim() ? (
+              <p
+                className="truncate text-xs text-muted-foreground"
+                title={vm.description}
+              >
+                {vm.description}
+              </p>
+            ) : null}
+            <div className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  stateDotClass(vm.state),
+                )}
+              />
+              <span className="text-sm text-muted-foreground">{stateLabel}</span>
+            </div>
           </div>
         </div>
       </CardHeader>
-      <CardContent>
-        <dl className="grid grid-cols-2 gap-3 text-sm">
-          <div>
-            <dt className="text-muted-foreground">vCPUs</dt>
-            <dd className="font-medium">{vm.vcpus}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Memory</dt>
-            <dd className="font-medium">{humanizeMemory(vm.memoryBytes)}</dd>
-          </div>
-          <div>
-            <dt className="text-muted-foreground">Autostart</dt>
-            <dd className="font-medium">{vm.autostart ? "Enabled" : "Disabled"}</dd>
-          </div>
+      <CardContent className="px-4">
+        <dl className="grid grid-cols-3 gap-2 text-sm">
+          <MetricTile label="vCPUs" value={String(vm.vcpus)} />
+          <MetricTile
+            label="Memory"
+            value={humanizeMemory(vm.memoryBytes)}
+          />
+          <MetricTile
+            label="Autostart"
+            value={vm.autostart ? "On" : "Off"}
+          />
         </dl>
       </CardContent>
-      <CardFooter className="gap-2">
+      <CardFooter className="gap-2 px-4 pt-0">
         {vm.state === "STOPPED" ? (
           <Button disabled={busy} onClick={onStart}>
             {starting ? (
@@ -112,5 +97,14 @@ export function VmCardView({
         ) : null}
       </CardFooter>
     </Card>
+  );
+}
+
+function MetricTile({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-lg border border-border/50 bg-muted/40 px-2.5 py-2">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-semibold tabular-nums leading-tight">{value}</dd>
+    </div>
   );
 }

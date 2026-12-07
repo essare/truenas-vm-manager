@@ -27,6 +27,8 @@ export async function statusRoute(
     unlocked: boolean;
     onboarded: boolean;
     host?: string;
+    isoMediaPathConfigured?: boolean;
+    isoMediaPath?: string | null;
   } = {
     setupRequired: !setupComplete,
     unlocked,
@@ -35,6 +37,8 @@ export async function statusRoute(
 
   if (setupComplete && unlocked && cfg) {
     result.host = cfg.host;
+    result.isoMediaPathConfigured = Boolean(cfg.isoMediaPath);
+    result.isoMediaPath = cfg.isoMediaPath ?? null;
   }
 
   return json(result);

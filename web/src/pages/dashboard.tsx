@@ -5,10 +5,19 @@ import { toast } from "sonner";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { VmCardView } from "@/components/vm-card";
+import { VmCommandBar } from "@/components/vm-command-bar";
+import { VmListRow } from "@/components/vm-list-row";
+import { VmToolbar } from "@/components/vm-toolbar";
 import { Button } from "@/components/ui/button";
+import { useVmListView } from "@/hooks/use-vm-list-view";
 import { useVms } from "@/hooks/use-vms";
 import { api } from "@/lib/api";
 import type { VmCard } from "@/lib/types";
+import {
+  DEFAULT_VM_FILTERS,
+  filterVms,
+  type VmFilters,
+} from "@/lib/vm-filter";
 
 type ConfirmedAction = "restart" | "poweroff";
 
@@ -20,6 +29,8 @@ type PendingConfirmation = {
 export function DashboardPage() {
   const queryClient = useQueryClient();
   const vmsQuery = useVms();
+  const { view, setView } = useVmListView();
+  const [filters, setFilters] = useState<VmFilters>(DEFAULT_VM_FILTERS);
   const [pendingVmIds, setPendingVmIds] = useState<Set<number>>(new Set());
   const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(
     null,
@@ -100,7 +111,7 @@ export function DashboardPage() {
 
   if (vmsQuery.isPending) {
     return (
-      <main className="grid min-h-svh place-items-center p-6">
+      <main className="grid min-h-svh place-items-center bg-gradient-to-b from-muted/40 via-background to-muted/20 p-6">
         <p className="text-sm text-muted-foreground">Loading virtual machines…</p>
       </main>
     );
@@ -108,7 +119,7 @@ export function DashboardPage() {
 
   if (vmsQuery.isError) {
     return (
-      <main className="grid min-h-svh place-items-center p-6">
+      <main className="grid min-h-svh place-items-center bg-gradient-to-b from-muted/40 via-background to-muted/20 p-6">
         <div className="space-y-4 text-center">
           <p className="text-sm text-destructive">
             Could not load virtual machines.
@@ -120,33 +131,68 @@ export function DashboardPage() {
   }
 
   const vms = vmsQuery.data.vms;
+  const visibleVms = filterVms(vms, filters);
 
   return (
-    <main className="min-h-svh bg-muted/30 p-6">
+    <main className="min-h-svh bg-gradient-to-b from-muted/40 via-background to-muted/20 p-6">
       <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold">TrueNAS VM Manager</h1>
-            <p className="text-sm text-muted-foreground">
-              Manage your virtual machines.
-            </p>
-          </div>
-          <Link className="text-sm font-medium underline-offset-4 hover:underline" to="/settings">
-            Settings
-          </Link>
-        </div>
+        <VmCommandBar vms={vms} />
+
+        <VmToolbar
+          filters={filters}
+          onFiltersChange={setFilters}
+          onViewChange={setView}
+          shown={visibleVms.length}
+          total={vms.length}
+          view={view}
+        />
 
         {vms.length === 0 ? (
-          <div className="rounded-lg border border-dashed p-10 text-center">
-            <h2 className="font-medium">No virtual machines found</h2>
+          <div className="rounded-2xl border border-dashed border-muted-foreground/25 bg-background/60 p-10 text-center backdrop-blur">
+            <h2 className="font-medium">No virtual machines yet</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              Create a virtual machine in TrueNAS to manage it here.
+              Create a VM to get started.
             </p>
+            <Button asChild className="mt-4">
+              <Link to="/vms/new">Create VM</Link>
+            </Button>
+          </div>
+        ) : visibleVms.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-muted-foreground/25 bg-background/60 p-10 text-center backdrop-blur">
+            <h2 className="font-medium">No VMs match your filters</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Try a different search or operating system.
+            </p>
+            <Button
+              className="mt-4"
+              onClick={() => setFilters(DEFAULT_VM_FILTERS)}
+              variant="outline"
+            >
+              Clear filters
+            </Button>
+          </div>
+        ) : view === "cards" ? (
+          <div
+            data-testid="vm-cards"
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {visibleVms.map((vm) => (
+              <VmCardView
+                busy={pendingVmIds.has(vm.id)}
+                key={vm.id}
+                onPoweroff={() =>
+                  setConfirmation({ action: "poweroff", vm })
+                }
+                onRestart={() => setConfirmation({ action: "restart", vm })}
+                onStart={() => handleStart(vm)}
+                vm={vm}
+              />
+            ))}
           </div>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {vms.map((vm) => (
-              <VmCardView
+          <div data-testid="vm-list" className="flex flex-col gap-2">
+            {visibleVms.map((vm) => (
+              <VmListRow
                 busy={pendingVmIds.has(vm.id)}
                 key={vm.id}
                 onPoweroff={() =>

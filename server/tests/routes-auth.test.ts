@@ -129,6 +129,8 @@ describe("auth routes", () => {
       unlocked: true,
       onboarded: true,
       host: "https://nas.example.test",
+      isoMediaPathConfigured: false,
+      isoMediaPath: null,
     });
 
     res = await handleRequest(ctx, new Request("http://local/api/status"));

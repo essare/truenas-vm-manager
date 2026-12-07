@@ -44,6 +44,42 @@ describe("inferGuestOs", () => {
       "ubuntu",
     );
   });
+
+  test("infers OS from dotted ISO-style filenames", () => {
+    expect(inferGuestOs({ name: "Win.11.Pro.26200.7462.iso" })).toBe(
+      "windows",
+    );
+    expect(
+      inferGuestOs({ name: "ubuntu-24-04-3-live-server-amd64.iso" }),
+    ).toBe("ubuntu");
+    expect(inferGuestOs({ name: "debian-12.9.0-amd64-netinst.iso" })).toBe(
+      "debian",
+    );
+    expect(inferGuestOs({ name: "Fedora-Server-41-1.4.x86_64.iso" })).toBe(
+      "fedora",
+    );
+    expect(inferGuestOs({ name: "archlinux-2025.01.01-x86_64.iso" })).toBe(
+      "arch",
+    );
+    expect(inferGuestOs({ name: "kali-linux-2025.1-installer-amd64.iso" })).toBe(
+      "kali",
+    );
+    expect(inferGuestOs({ name: "FreeBSD-14.2-RELEASE-amd64-disc1.iso" })).toBe(
+      "freebsd",
+    );
+    expect(inferGuestOs({ name: "AlmaLinux-9.5-x86_64-dvd.iso" })).toBe(
+      "centos",
+    );
+    expect(inferGuestOs({ name: "openSUSE-Leap-15.6-DVD-x86_64.iso" })).toBe(
+      "suse",
+    );
+    expect(inferGuestOs({ name: "alpine-standard-3.21.0-x86_64.iso" })).toBe(
+      "alpine",
+    );
+    expect(inferGuestOs({ name: "Rocky-9.5-x86_64-dvd.iso" })).toBe("centos");
+    expect(inferGuestOs({ name: "rhel-9.5-x86_64-dvd.iso" })).toBe("rhel");
+    expect(inferGuestOs({ name: "random-installer.iso" })).toBe("unknown");
+  });
 });
 
 describe("listVms", () => {
@@ -69,9 +105,41 @@ describe("listVms", () => {
         vcpus: 4,
         memoryBytes: 8 * 1024 * 1024 * 1024,
         autostart: true,
+        description: "ubuntu media server",
         guestOs: "ubuntu",
       },
     ]);
+  });
+
+  test("returns trimmed description and empty string when missing", async () => {
+    const client = mockClient({
+      "vm.query": () => [
+        { id: 1, name: "a", description: "  Plex media box ", vcpus: 1, memory: 1024 },
+        { id: 2, name: "b", vcpus: 1, memory: 1024 },
+      ],
+      "vm.status": () => ({ state: "STOPPED", pid: null, domain_state: "shut off" }),
+    });
+    const vms = await listVms(client);
+    expect(vms[0].description).toBe("Plex media box");
+    expect(vms[1].description).toBe("");
+  });
+
+  test("listVms treats TrueNAS memory as MiB", async () => {
+    const client = mockClient({
+      "vm.query": () => [
+        {
+          id: 1,
+          name: "media",
+          vcpus: 4,
+          memory: 8192,
+          autostart: true,
+          description: "ubuntu",
+        },
+      ],
+      "vm.status": () => ({ state: "RUNNING", pid: 1, domain_state: "running" }),
+    });
+    const [vm] = await listVms(client);
+    expect(vm.memoryBytes).toBe(8192 * 1024 ** 2);
   });
 
   test("infers windows from hyperv enlightenments", async () => {
@@ -100,6 +168,7 @@ describe("listVms", () => {
         vcpus: 2,
         memoryBytes: 4 * 1024 * 1024 * 1024,
         autostart: false,
+        description: "",
         guestOs: "windows",
       },
     ]);

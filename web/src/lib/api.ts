@@ -1,4 +1,11 @@
-import type { AppStatus, VmCard } from "./types";
+import type {
+  AppStatus,
+  CreateVmRequest,
+  CreateVmResponse,
+  UpdateTrueNasSettingsResponse,
+  VmCard,
+  VmCreateOptions,
+} from "./types";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, {
@@ -32,14 +39,30 @@ export const api = {
       body: JSON.stringify({ password }),
     }),
   logout: () => request("/api/logout", { method: "POST", body: "{}" }),
-  connectTrueNas: (host: string, apiKey: string) =>
+  connectTrueNas: (host: string, apiKey: string, isoMediaPath?: string) =>
     request("/api/truenas/connect", {
       method: "POST",
-      body: JSON.stringify({ host, apiKey }),
+      body: JSON.stringify({
+        host,
+        apiKey,
+        ...(isoMediaPath !== undefined ? { isoMediaPath } : {}),
+      }),
+    }),
+  updateTrueNasSettings: (body: { isoMediaPath: string | null }) =>
+    request<UpdateTrueNasSettingsResponse>("/api/truenas/settings", {
+      method: "PATCH",
+      body: JSON.stringify(body),
     }),
   disconnectTrueNas: () =>
     request("/api/truenas/connect", { method: "DELETE" }),
   listVms: () => request<{ vms: VmCard[] }>("/api/vms"),
+  getVmOptions: () =>
+    request<{ options: VmCreateOptions }>("/api/vms/options"),
+  createVm: (body: CreateVmRequest) =>
+    request<CreateVmResponse>("/api/vms", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
   startVm: (id: number) =>
     request(`/api/vms/${id}/start`, { method: "POST", body: "{}" }),
   restartVm: (id: number) =>

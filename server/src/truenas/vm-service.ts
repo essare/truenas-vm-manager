@@ -1,4 +1,5 @@
 import { inferGuestOs, type GuestOs } from "./guest-os";
+import { normalizeMemoryBytes } from "./memory";
 
 export type { GuestOs };
 export { inferGuestOs };
@@ -10,6 +11,8 @@ export type VmCard = {
   vcpus: number;
   memoryBytes: number;
   autostart: boolean;
+  /** TrueNAS VM description (empty string when unset). */
+  description: string;
   /** Best-effort guest OS hint from TrueNAS metadata + name scan. */
   guestOs: GuestOs;
 };
@@ -40,8 +43,9 @@ export async function listVms(client: VmCallClient): Promise<VmCard[]> {
       name: row.name,
       state: status.state,
       vcpus: row.vcpus ?? 0,
-      memoryBytes: row.memory ?? 0,
+      memoryBytes: normalizeMemoryBytes(row.memory),
       autostart: Boolean(row.autostart),
+      description: row.description?.trim() ?? "",
       guestOs: inferGuestOs(row),
     });
   }

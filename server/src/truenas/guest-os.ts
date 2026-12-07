@@ -18,7 +18,11 @@ export type GuestOs =
 
 /** Ordered from most specific name match to generic. */
 const NAME_PATTERNS: Array<{ os: GuestOs; pattern: RegExp }> = [
-  { os: "windows", pattern: /\b(windows|win(10|11|server)?|microsoft|msft)\b/i },
+  {
+    os: "windows",
+    pattern:
+      /\b(windows|win\s*(10|11|server)?|win\d{2}|microsoft|msft)\b/i,
+  },
   { os: "ubuntu", pattern: /\bubuntu\b/i },
   { os: "debian", pattern: /\bdebian\b/i },
   { os: "fedora", pattern: /\bfedora\b/i },
@@ -39,11 +43,15 @@ const NAME_PATTERNS: Array<{ os: GuestOs; pattern: RegExp }> = [
 ];
 
 /**
- * Underscores/hyphens are word chars in JS `\b`, so `linux_ubuntu` never
- * matched `\bubuntu\b`. Normalize separators to spaces first.
+ * ISO filenames use `.`, `_`, and `-` as token separators; `\b` does not split
+ * on those. Strip `.iso` and normalize separators before pattern matching.
  */
 function normalizeGuestOsText(value: string): string {
-  return value.replace(/[_\-]+/g, " ").replace(/\s+/g, " ").trim();
+  return value
+    .replace(/\.iso$/i, "")
+    .replace(/[._\-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 /**
@@ -70,4 +78,8 @@ export function inferGuestOs(row: {
     if (pattern.test(text)) return os;
   }
   return "unknown";
+}
+
+export function inferGuestOsFromIsoName(filename: string): GuestOs {
+  return inferGuestOs({ name: filename });
 }
